@@ -2,7 +2,8 @@ import { createBrowserRouter, RouterProvider, LoaderFunctionArgs } from 'react-r
 import Home from './pages/Home';
 import Article from './pages/Article';
 import ComingSoon from './pages/ComingSoon';
-import { getArticles, getArticleById } from './data/api';
+import Admin from './pages/Admin';
+import { getArticles, getArticleById, createArticle, updateArticle, deleteArticle } from './data/api';
 
 const router = createBrowserRouter([
   {
@@ -28,6 +29,48 @@ const router = createBrowserRouter([
   {
     path: "/coming-soon",
     element: <ComingSoon />,
+  },
+  {
+    path: "/admin",
+    element: <Admin />,
+    loader: async () => {
+      return getArticles();
+    },
+    action: async ({ request }) => {
+      const formData = await request.formData();
+      const intent = formData.get("intent");
+      const id = formData.get("id") as string;
+
+      if (intent === "delete") {
+        try {
+          await deleteArticle(id);
+          return { success: true };
+        } catch (err) {
+          return { error: err instanceof Error ? err.message : "Failed to delete article" };
+        }
+      }
+
+      const articleData = {
+        title: formData.get("title") as string,
+        excerpt: formData.get("excerpt") as string,
+        category: formData.get("category") as string,
+        image: formData.get("image") as string,
+        imageAlt: formData.get("imageAlt") as string,
+        readTime: formData.get("readTime") as string,
+        content: formData.get("content") as string,
+      };
+
+      try {
+        if (intent === "update") {
+          await updateArticle(id, articleData);
+        } else if (intent === "create") {
+          await createArticle(articleData);
+        }
+        return { success: true };
+      } catch (err) {
+        return { error: err instanceof Error ? err.message : "Failed to save article" };
+      }
+    }
   },
 ]);
 

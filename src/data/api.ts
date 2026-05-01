@@ -29,3 +29,38 @@ export async function getArticleById(id: string): Promise<Article | null> {
   if (!res.ok) throw new Error('Failed to fetch article');
   return res.json();
 }
+
+export async function createArticle(article: Omit<Article, 'id'>): Promise<Article> {
+  const res = await fetch('/api/articles', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(article),
+  });
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    const message = errorData.details ? `${errorData.error}: ${errorData.details.join(', ')}` : (errorData.error || 'Failed to create article');
+    throw new Error(message);
+  }
+  return res.json();
+}
+
+export async function updateArticle(id: string, article: Partial<Article>): Promise<Article> {
+  const res = await fetch(`/api/articles/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(article),
+  });
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    const message = errorData.details ? `${errorData.error}: ${errorData.details.join(', ')}` : (errorData.error || 'Failed to update article');
+    throw new Error(message);
+  }
+  return res.json();
+}
+
+export async function deleteArticle(id: string): Promise<void> {
+  const res = await fetch(`/api/articles/${id}`, {
+    method: 'DELETE',
+  });
+  if (!res.ok) throw new Error('Failed to delete article');
+}

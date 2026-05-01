@@ -4,7 +4,18 @@ import path from "path";
 
 import { createServer as createViteServer, ViteDevServer } from "vite";
 
-
+function validateArticle(data: any): string[] {
+  const errors: string[] = [];
+  const requiredFields = ['title', 'excerpt', 'category', 'image', 'imageAlt', 'readTime', 'content'];
+  
+  requiredFields.forEach(field => {
+    if (!data[field] || typeof data[field] !== 'string' || data[field].trim() === '') {
+      errors.push(`${field} is required and must be a non-empty string`);
+    }
+  });
+  
+  return errors;
+}
 
 const articles = [
   {
@@ -126,6 +137,98 @@ async function startServer() {
           res.writeHead(200, { "Content-Type": "application/json" });
           res.end(JSON.stringify(articles));
         }, 200); // Simulate latency
+        return;
+      }
+
+      if (method === "POST") {
+        let body = "";
+        req.on("data", (chunk) => {
+          body += chunk.toString();
+        });
+        req.on("end", () => {
+          try {
+            const newArticle = JSON.parse(body);
+            const validationErrors = validateArticle(newArticle);
+            if (validationErrors.length > 0) {
+              res.writeHead(400, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: "Validation failed", details: validationErrors }));
+              return;
+            }
+            newArticle.id = crypto.randomUUID();
+            articles.push(newArticle);
+            setTimeout(() => {
+              res.writeHead(201, { "Content-Type": "application/json" });
+              res.end(JSON.stringify(newArticle));
+            }, 200);
+          } catch (e) {
+            res.writeHead(400, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ error: "Invalid JSON" }));
+          }
+        });
+        return;
+      }
+
+      if (method === "PUT") {
+        const parts = url.split("/");
+        const id = parts[3];
+        if (!id) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "ID required" }));
+          return;
+        }
+
+        let body = "";
+        req.on("data", (chunk) => {
+          body += chunk.toString();
+        });
+        req.on("end", () => {
+          try {
+            const updatedData = JSON.parse(body);
+            const validationErrors = validateArticle(updatedData);
+            if (validationErrors.length > 0) {
+              res.writeHead(400, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: "Validation failed", details: validationErrors }));
+              return;
+            }
+            const index = articles.findIndex(a => a.id === id);
+            if (index !== -1) {
+              articles[index] = { ...articles[index], ...updatedData, id };
+              setTimeout(() => {
+                res.writeHead(200, { "Content-Type": "application/json" });
+                res.end(JSON.stringify(articles[index]));
+              }, 200);
+            } else {
+              res.writeHead(404, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: "Article not found" }));
+            }
+          } catch (e) {
+            res.writeHead(400, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ error: "Invalid JSON" }));
+          }
+        });
+        return;
+      }
+
+      if (method === "DELETE") {
+        const parts = url.split("/");
+        const id = parts[3];
+        if (!id) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "ID required" }));
+          return;
+        }
+
+        const index = articles.findIndex(a => a.id === id);
+        if (index !== -1) {
+          articles.splice(index, 1);
+          setTimeout(() => {
+            res.writeHead(204);
+            res.end();
+          }, 200);
+        } else {
+          res.writeHead(404, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "Article not found" }));
+        }
         return;
       }
     }
